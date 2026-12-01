@@ -11,7 +11,8 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { SpendlyColors, SpendlyRadius, SpendlyShadows, SpendlySpacing } from '@/constants/spendlyTheme';
+import { SpendlyRadius, SpendlyShadows, SpendlySpacing } from '@/constants/spendlyTheme';
+import { usePreferences } from '@/context/PreferencesContext';
 
 interface AuthScreenWrapperProps {
   children: React.ReactNode;
@@ -24,9 +25,11 @@ export function AuthScreenWrapper({
   children,
   showBackButton = true,
   onBack,
-  backgroundColor = SpendlyColors.background,
+  backgroundColor,
 }: AuthScreenWrapperProps) {
   const router = useRouter();
+  const { colors } = usePreferences();
+  const resolvedBg = backgroundColor ?? colors.background;
 
   const handleBack = () => {
     if (onBack) {
@@ -41,7 +44,7 @@ export function AuthScreenWrapper({
   };
 
   return (
-    <SafeAreaView style={[styles.safeArea, { backgroundColor }]}>
+    <SafeAreaView style={[styles.safeArea, { backgroundColor: resolvedBg }]}>
       <KeyboardAvoidingView
         style={styles.flex}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
@@ -59,9 +62,10 @@ export function AuthScreenWrapper({
                   accessibilityLabel="Go back"
                   style={({ pressed }) => [
                     styles.backButton,
+                    { backgroundColor: colors.card, borderColor: colors.border },
                     pressed && styles.backButtonPressed,
                   ]}>
-                  <Ionicons name="chevron-back" size={22} color={SpendlyColors.text} />
+                  <Ionicons name="chevron-back" size={22} color={colors.text} />
                 </Pressable>
               </View>
             )}
@@ -100,11 +104,9 @@ const styles = StyleSheet.create({
     width: 42,
     height: 42,
     borderRadius: SpendlyRadius.md,
-    backgroundColor: SpendlyColors.card,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
-    borderColor: SpendlyColors.border,
     ...SpendlyShadows.card,
   },
   backButtonPressed: {

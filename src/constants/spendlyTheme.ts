@@ -21,6 +21,24 @@ export const SpendlyColors = {
   white: '#FFFFFF',
 } as const;
 
+export const SpendlyDarkColors = {
+  ...SpendlyColors,
+  background: '#12121E',
+  card: '#1C1C2E',
+  text: '#F4F4FA',
+  textSecondary: '#A8A7C2',
+  textMuted: '#787796',
+  border: '#2D2D44',
+  primarySoft: '#27244D',
+  secondarySoft: '#3B2326',
+  incomeSoft: '#19352B',
+  errorSoft: '#3B1E24',
+} as const;
+
+export function getSpendlyPalette(scheme: 'light' | 'dark') {
+  return scheme === 'dark' ? SpendlyDarkColors : SpendlyColors;
+}
+
 export const SpendlyFonts = {
   regular: 'Inter_400Regular',
   medium: 'Inter_500Medium',

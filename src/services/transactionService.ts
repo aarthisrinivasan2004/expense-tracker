@@ -111,10 +111,23 @@ async function writeStoredTransactions(transactions: Transaction[]): Promise<voi
   await AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(transactions));
 }
 
+let activeCurrencySymbol = '₹';
+let activeNumberLocale = 'en-IN';
+
+export function setActiveCurrencyDisplay(
+  symbol: string,
+  numberFormat: 'indian' | 'international'
+): void {
+  activeCurrencySymbol = symbol;
+  activeNumberLocale = numberFormat === 'indian' ? 'en-IN' : 'en-US';
+}
+
 export function formatINR(amount: number): string {
   const abs = Math.abs(Math.round(amount));
-  const formatted = abs.toLocaleString('en-IN');
-  return amount < 0 ? `-₹${formatted}` : `₹${formatted}`;
+  const formatted = abs.toLocaleString(activeNumberLocale);
+  return amount < 0
+    ? `-${activeCurrencySymbol}${formatted}`
+    : `${activeCurrencySymbol}${formatted}`;
 }
 
 export function formatShortDate(isoDate: string): string {
@@ -419,5 +432,14 @@ export const transactionService = {
     if (next.length === all.length) return false;
     await writeStoredTransactions(next);
     return true;
+  },
+
+  async replaceAllTransactions(transactions: Transaction[]): Promise<void> {
+    await writeStoredTransactions(transactions);
+  },
+
+  async appendTransactions(newItems: Transaction[]): Promise<void> {
+    const all = await readStoredTransactions();
+    await writeStoredTransactions([...newItems, ...all]);
   },
 };

@@ -3,6 +3,21 @@ export interface AuthUser {
   fullName: string;
   email: string;
   createdAt: string;
+  avatarUri?: string;
+  phone?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  occupation?: string;
+}
+
+export interface ProfileUpdatePayload {
+  fullName: string;
+  email: string;
+  avatarUri?: string;
+  phone?: string;
+  dateOfBirth?: string;
+  gender?: string;
+  occupation?: string;
 }
 
 export interface SignupPayload {

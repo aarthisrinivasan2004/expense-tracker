@@ -1,6 +1,12 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
-import { AuthResult, AuthUser, LoginPayload, SignupPayload } from '@/types/auth';
+import {
+  AuthResult,
+  AuthUser,
+  LoginPayload,
+  ProfileUpdatePayload,
+  SignupPayload,
+} from '@/types/auth';
 
 interface StoredAccount extends AuthUser {
   password: string;
@@ -141,5 +147,98 @@ export const authService = {
 
   async logout(): Promise<void> {
     await AsyncStorage.removeItem(STORAGE_KEYS.SESSION);
+  },
+
+  async updateProfile(
+    userId: string,
+    payload: ProfileUpdatePayload
+  ): Promise<AuthResult<AuthUser>> {
+    await delay(350);
+    const normalizedEmail = payload.email.trim().toLowerCase();
+    const accounts = await getStoredAccounts();
+
+    const emailTaken = accounts.some(
+      (a) => a.id !== userId && a.email.toLowerCase() === normalizedEmail
+    );
+    if (emailTaken) {
+      return {
+        success: false,
+        error: 'This email address is already used by another account.',
+      };
+    }
+
+    const idx = accounts.findIndex((a) => a.id === userId);
+    if (idx === -1) {
+      return { success: false, error: 'Account not found.' };
+    }
+
+    const updatedAccount: StoredAccount = {
+      ...accounts[idx],
+      fullName: payload.fullName.trim(),
+      email: normalizedEmail,
+      avatarUri: payload.avatarUri,
+      phone: payload.phone?.trim() || undefined,
+      dateOfBirth: payload.dateOfBirth?.trim() || undefined,
+      gender: payload.gender?.trim() || undefined,
+      occupation: payload.occupation?.trim() || undefined,
+    };
+
+    const nextAccounts = [...accounts];
+    nextAccounts[idx] = updatedAccount;
+    await AsyncStorage.setItem(
+      STORAGE_KEYS.ACCOUNTS,
+      JSON.stringify(nextAccounts)
+    );
+
+    const publicUser = toPublicUser(updatedAccount);
+    await AsyncStorage.setItem(
+      STORAGE_KEYS.SESSION,
+      JSON.stringify(publicUser)
+    );
+
+    return { success: true, data: publicUser };
+  },
+
+  async changePassword(
+    userId: string,
+    currentPassword: string,
+    newPassword: string
+  ): Promise<AuthResult> {
+    await delay(400);
+    const accounts = await getStoredAccounts();
+    const idx = accounts.findIndex((a) => a.id === userId);
+    if (idx === -1) {
+      return { success: false, error: 'Account not found.' };
+    }
+
+    if (accounts[idx].password !== currentPassword) {
+      return {
+        success: false,
+        error: 'Current password is incorrect.',
+      };
+    }
+
+    const nextAccounts = [...accounts];
+    nextAccounts[idx] = { ...accounts[idx], password: newPassword };
+    await AsyncStorage.setItem(
+      STORAGE_KEYS.ACCOUNTS,
+      JSON.stringify(nextAccounts)
+    );
+
+    return { success: true };
+  },
+
+  async deleteLocalAccount(userId: string): Promise<void> {
+    await delay(350);
+    const accounts = await getStoredAccounts();
+    const nextAccounts = accounts.filter((a) => a.id !== userId);
+    await AsyncStorage.setItem(
+      STORAGE_KEYS.ACCOUNTS,
+      JSON.stringify(nextAccounts)
+    );
+    await AsyncStorage.multiRemove([
+      STORAGE_KEYS.SESSION,
+      STORAGE_KEYS.REMEMBERED_EMAIL,
+    ]);
   },
 };

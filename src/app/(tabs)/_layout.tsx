@@ -2,15 +2,18 @@ import { Tabs } from 'expo-router';
 import React from 'react';
 
 import { BottomNavigation } from '@/components/dashboard/BottomNavigation';
-import { SpendlyColors } from '@/constants/spendlyTheme';
+import { usePreferences } from '@/context/PreferencesContext';
 
 export default function TabsLayout() {
+  const { preferences, colors } = usePreferences();
+
   return (
     <Tabs
+      key={`${preferences.currency}_${preferences.numberFormat}`}
       tabBar={(props) => <BottomNavigation {...props} />}
       screenOptions={{
         headerShown: false,
-        sceneStyle: { backgroundColor: SpendlyColors.background },
+        sceneStyle: { backgroundColor: colors.background },
       }}>
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="income" options={{ title: 'Income' }} />

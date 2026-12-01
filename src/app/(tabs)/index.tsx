@@ -1,10 +1,8 @@
-import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   ActivityIndicator,
   Alert,
-  Modal,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -19,6 +17,7 @@ import { DashboardHeader } from '@/components/dashboard/DashboardHeader';
 import { ExpenseOverview } from '@/components/dashboard/ExpenseOverview';
 import { QuickActionKey, QuickActions } from '@/components/dashboard/QuickActions';
 import { RecentTransactions } from '@/components/dashboard/RecentTransactions';
+import { BudgetProgressBar } from '@/components/budget/BudgetProgressBar';
 import {
   SpendlyColors,
   SpendlyFonts,
@@ -27,10 +26,13 @@ import {
   SpendlySpacing,
 } from '@/constants/spendlyTheme';
 import { useAuth } from '@/context/AuthContext';
+import { useBudgets } from '@/context/BudgetContext';
+import { useNotifications } from '@/context/NotificationContext';
 import { useTransactions } from '@/context/TransactionContext';
 import {
   buildExpenseOverview,
   calculateFinancialSummary,
+  formatINR,
   getRecentTransactions,
 } from '@/services/transactionService';
 import { OverviewPeriod, Transaction } from '@/types/transaction';
@@ -39,20 +41,24 @@ export default function DashboardScreen() {
   const router = useRouter();
   const { user } = useAuth();
   const { transactions, isLoading, refreshTransactions } = useTransactions();
+  const { overallSummary: budgetSummary, refreshBudgets } = useBudgets();
+  const { unreadCount, refreshNotifications } = useNotifications();
 
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedPeriod, setSelectedPeriod] = useState<OverviewPeriod>('weekly');
-  const [notifVisible, setNotifVisible] = useState(false);
-  const [hasUnreadNotif, setHasUnreadNotif] = useState(true);
 
   const handleRefresh = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      await refreshTransactions();
+      await Promise.all([
+        refreshTransactions(),
+        refreshBudgets(),
+        refreshNotifications(),
+      ]);
     } finally {
       setIsRefreshing(false);
     }
-  }, [refreshTransactions]);
+  }, [refreshTransactions, refreshBudgets, refreshNotifications]);
 
   const summary = useMemo(
     () => calculateFinancialSummary(transactions),
@@ -92,8 +98,7 @@ export default function DashboardScreen() {
   };
 
   const handleOpenNotifications = () => {
-    setHasUnreadNotif(false);
-    setNotifVisible(true);
+    router.push('/notifications');
   };
 
   return (
@@ -118,7 +123,7 @@ export default function DashboardScreen() {
           <View style={styles.inner}>
             <DashboardHeader
               userName={user?.fullName ?? 'Alex Morgan'}
-              hasUnreadNotifications={hasUnreadNotif}
+              hasUnreadNotifications={unreadCount > 0}
               onPressProfile={() => router.push('/(tabs)/profile')}
               onPressNotifications={handleOpenNotifications}
             />
@@ -126,6 +131,47 @@ export default function DashboardScreen() {
             <BalanceCard summary={summary} />
 
             <QuickActions onSelectAction={handleQuickAction} />
+
+            <Pressable
+              onPress={() => router.push('/(tabs)/budgets')}
+              style={[styles.budgetCard, SpendlyShadows.card]}>
+              <View style={styles.budgetTopRow}>
+                <View>
+                  <Text style={styles.budgetTitle}>Monthly Budget</Text>
+                  <Text style={styles.budgetSub}>
+                    {budgetSummary.activeCount > 0
+                      ? `${formatINR(budgetSummary.totalSpent)} used of ${formatINR(budgetSummary.totalBudget)}`
+                      : 'No active budgets yet'}
+                  </Text>
+                </View>
+                <View style={styles.budgetPercentPill}>
+                  <Text style={styles.budgetPercentText}>
+                    {budgetSummary.usagePercent}%
+                  </Text>
+                </View>
+              </View>
+
+              <BudgetProgressBar
+                usagePercent={budgetSummary.usagePercent}
+                height={8}
+              />
+
+              <View style={styles.budgetBottomRow}>
+                <Text style={styles.budgetStatText}>
+                  Total: {formatINR(budgetSummary.totalBudget)}
+                </Text>
+                <Text
+                  style={[
+                    styles.budgetStatText,
+                    budgetSummary.remainingBudget < 0
+                      ? { color: SpendlyColors.error }
+                      : null,
+                  ]}>
+                  {budgetSummary.remainingBudget < 0 ? 'Over: ' : 'Remaining: '}
+                  {formatINR(Math.abs(budgetSummary.remainingBudget))}
+                </Text>
+              </View>
+            </Pressable>
 
             <ExpenseOverview
               data={overviewData}
@@ -148,40 +194,6 @@ export default function DashboardScreen() {
           </View>
         </ScrollView>
       )}
-
-      <Modal
-        visible={notifVisible}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setNotifVisible(false)}>
-        <Pressable
-          style={styles.modalBackdrop}
-          onPress={() => setNotifVisible(false)}>
-          <Pressable style={[styles.modalCard, SpendlyShadows.card]}>
-            <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Notifications</Text>
-              <Pressable onPress={() => setNotifVisible(false)} hitSlop={8}>
-                <Ionicons name="close" size={22} color={SpendlyColors.textSecondary} />
-              </Pressable>
-            </View>
-            <View style={styles.notifItem}>
-              <View style={styles.notifIcon}>
-                <Ionicons
-                  name="sparkles-outline"
-                  size={18}
-                  color={SpendlyColors.primary}
-                />
-              </View>
-              <View style={styles.notifBody}>
-                <Text style={styles.notifItemTitle}>Welcome to Spendly!</Text>
-                <Text style={styles.notifItemText}>
-                  Budget alerts and smart spending reminders will appear here in Module 9.
-                </Text>
-              </View>
-            </View>
-          </Pressable>
-        </Pressable>
-      </Modal>
     </SafeAreaView>
   );
 }
@@ -212,6 +224,50 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: 540,
     gap: SpendlySpacing.xl,
+  },
+  budgetCard: {
+    backgroundColor: SpendlyColors.card,
+    borderRadius: SpendlyRadius.xl,
+    padding: SpendlySpacing.xl,
+    gap: SpendlySpacing.md,
+  },
+  budgetTopRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: SpendlySpacing.md,
+  },
+  budgetTitle: {
+    fontFamily: SpendlyFonts.bold,
+    fontSize: 16,
+    color: SpendlyColors.text,
+  },
+  budgetSub: {
+    fontFamily: SpendlyFonts.regular,
+    fontSize: 12.5,
+    color: SpendlyColors.textSecondary,
+    marginTop: 2,
+  },
+  budgetPercentPill: {
+    backgroundColor: SpendlyColors.primarySoft,
+    paddingHorizontal: 10,
+    paddingVertical: 5,
+    borderRadius: SpendlyRadius.full,
+  },
+  budgetPercentText: {
+    fontFamily: SpendlyFonts.bold,
+    fontSize: 12,
+    color: SpendlyColors.primary,
+  },
+  budgetBottomRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  budgetStatText: {
+    fontFamily: SpendlyFonts.medium,
+    fontSize: 12.5,
+    color: SpendlyColors.textSecondary,
   },
   modalBackdrop: {
     flex: 1,

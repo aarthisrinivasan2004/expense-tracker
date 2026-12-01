@@ -14,6 +14,20 @@ import { ExpensePayload, ExpenseRecord } from '@/types/expense';
 import { IncomePayload, IncomeRecord } from '@/types/income';
 import { Transaction } from '@/types/transaction';
 
+export type TransactionEventAction = 'added' | 'edited' | 'deleted';
+export type TransactionEventListener = (
+  action: TransactionEventAction,
+  transaction: Transaction
+) => void;
+
+let activeTransactionListener: TransactionEventListener | null = null;
+
+export function setTransactionEventListener(
+  listener: TransactionEventListener | null
+): void {
+  activeTransactionListener = listener;
+}
+
 interface TransactionContextValue {
   transactions: Transaction[];
   incomes: IncomeRecord[];
@@ -30,6 +44,8 @@ interface TransactionContextValue {
   getExpenseById: (id: string) => ExpenseRecord | undefined;
   getTransactionById: (id: string) => Transaction | undefined;
   deleteTransaction: (id: string) => Promise<boolean>;
+  replaceAllTransactions: (items: Transaction[]) => Promise<void>;
+  importTransactions: (items: Transaction[]) => Promise<void>;
 }
 
 const TransactionContext = createContext<TransactionContextValue | undefined>(
@@ -69,6 +85,17 @@ export function TransactionProvider({
     async (payload: IncomePayload) => {
       const created = await incomeService.addIncome(payload);
       await refreshTransactions();
+      activeTransactionListener?.('added', {
+        id: created.id,
+        title: created.title,
+        category: created.category,
+        type: 'income',
+        amount: created.amount,
+        date: created.date,
+        paymentMethod: created.paymentMethod,
+        note: created.description,
+        createdAt: created.createdAt,
+      });
       return created;
     },
     [refreshTransactions]
@@ -78,6 +105,19 @@ export function TransactionProvider({
     async (id: string, payload: IncomePayload) => {
       const updated = await incomeService.updateIncome(id, payload);
       await refreshTransactions();
+      if (updated) {
+        activeTransactionListener?.('edited', {
+          id: updated.id,
+          title: updated.title,
+          category: updated.category,
+          type: 'income',
+          amount: updated.amount,
+          date: updated.date,
+          paymentMethod: updated.paymentMethod,
+          note: updated.description,
+          createdAt: updated.createdAt,
+        });
+      }
       return updated;
     },
     [refreshTransactions]
@@ -85,19 +125,32 @@ export function TransactionProvider({
 
   const deleteIncome = useCallback(
     async (id: string) => {
+      const existing = transactions.find((t) => t.id === id);
       const deleted = await incomeService.deleteIncome(id);
       if (deleted) {
         await refreshTransactions();
+        if (existing) activeTransactionListener?.('deleted', existing);
       }
       return deleted;
     },
-    [refreshTransactions]
+    [refreshTransactions, transactions]
   );
 
   const addExpense = useCallback(
     async (payload: ExpensePayload) => {
       const created = await expenseService.addExpense(payload);
       await refreshTransactions();
+      activeTransactionListener?.('added', {
+        id: created.id,
+        title: created.title,
+        category: created.category,
+        type: 'expense',
+        amount: created.amount,
+        date: created.date,
+        paymentMethod: created.paymentMethod,
+        note: created.description,
+        createdAt: created.createdAt,
+      });
       return created;
     },
     [refreshTransactions]
@@ -107,6 +160,19 @@ export function TransactionProvider({
     async (id: string, payload: ExpensePayload) => {
       const updated = await expenseService.updateExpense(id, payload);
       await refreshTransactions();
+      if (updated) {
+        activeTransactionListener?.('edited', {
+          id: updated.id,
+          title: updated.title,
+          category: updated.category,
+          type: 'expense',
+          amount: updated.amount,
+          date: updated.date,
+          paymentMethod: updated.paymentMethod,
+          note: updated.description,
+          createdAt: updated.createdAt,
+        });
+      }
       return updated;
     },
     [refreshTransactions]
@@ -114,13 +180,15 @@ export function TransactionProvider({
 
   const deleteExpense = useCallback(
     async (id: string) => {
+      const existing = transactions.find((t) => t.id === id);
       const deleted = await expenseService.deleteExpense(id);
       if (deleted) {
         await refreshTransactions();
+        if (existing) activeTransactionListener?.('deleted', existing);
       }
       return deleted;
     },
-    [refreshTransactions]
+    [refreshTransactions, transactions]
   );
 
   const incomes = useMemo(
@@ -150,11 +218,29 @@ export function TransactionProvider({
 
   const deleteTransaction = useCallback(
     async (id: string) => {
+      const existing = transactions.find((t) => t.id === id);
       const deleted = await transactionService.deleteTransaction(id);
       if (deleted) {
         await refreshTransactions();
+        if (existing) activeTransactionListener?.('deleted', existing);
       }
       return deleted;
+    },
+    [refreshTransactions, transactions]
+  );
+
+  const replaceAllTransactions = useCallback(
+    async (items: Transaction[]) => {
+      await transactionService.replaceAllTransactions(items);
+      await refreshTransactions();
+    },
+    [refreshTransactions]
+  );
+
+  const importTransactions = useCallback(
+    async (items: Transaction[]) => {
+      await transactionService.appendTransactions(items);
+      await refreshTransactions();
     },
     [refreshTransactions]
   );
@@ -176,6 +262,8 @@ export function TransactionProvider({
       getExpenseById,
       getTransactionById,
       deleteTransaction,
+      replaceAllTransactions,
+      importTransactions,
     }),
     [
       transactions,
@@ -193,6 +281,8 @@ export function TransactionProvider({
       getExpenseById,
       getTransactionById,
       deleteTransaction,
+      replaceAllTransactions,
+      importTransactions,
     ]
   );
 
