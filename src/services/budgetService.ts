@@ -52,52 +52,7 @@ export function formatYMD(date: Date): string {
 }
 
 function buildInitialMockBudgets(): BudgetRecord[] {
-  const bounds = getPeriodBounds('monthly');
-  const startIso = new Date(`${bounds.startDate}T00:00:00`).toISOString();
-  const endIso = new Date(`${bounds.endDate}T23:59:59`).toISOString();
-  const nowIso = new Date().toISOString();
-
-  return [
-    {
-      id: 'bdg_001',
-      name: 'Monthly Overall Budget',
-      amount: 15000,
-      type: 'monthly',
-      categoryId: undefined,
-      startDate: startIso,
-      endDate: endIso,
-      alertThresholds: [...DEFAULT_ALERT_THRESHOLDS],
-      triggeredThresholds: [],
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    },
-    {
-      id: 'bdg_002',
-      name: 'Food & Dining Limit',
-      amount: 4000,
-      type: 'monthly',
-      categoryId: 'Food & Dining',
-      startDate: startIso,
-      endDate: endIso,
-      alertThresholds: [...DEFAULT_ALERT_THRESHOLDS],
-      triggeredThresholds: [],
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    },
-    {
-      id: 'bdg_003',
-      name: 'Shopping Budget',
-      amount: 3000,
-      type: 'monthly',
-      categoryId: 'Shopping',
-      startDate: startIso,
-      endDate: endIso,
-      alertThresholds: [...DEFAULT_ALERT_THRESHOLDS],
-      triggeredThresholds: [],
-      createdAt: nowIso,
-      updatedAt: nowIso,
-    },
-  ];
+  return [];
 }
 
 async function readStoredBudgets(): Promise<BudgetRecord[]> {
