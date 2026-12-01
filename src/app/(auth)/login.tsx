@@ -59,7 +59,7 @@ export default function LoginScreen() {
         setFormError(result.error ?? 'Unable to sign in. Please try again.');
         return;
       }
-      router.replace('/home');
+      router.replace('/(tabs)');
     } finally {
       setIsSubmitting(false);
     }
