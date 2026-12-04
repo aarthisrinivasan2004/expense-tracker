@@ -67,7 +67,7 @@ export default function SignupScreen() {
         setFormError(result.error ?? 'Could not create account. Please try again.');
         return;
       }
-      router.replace('/home');
+      router.replace('/(tabs)');
     } finally {
       setIsSubmitting(false);
     }

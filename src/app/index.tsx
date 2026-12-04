@@ -35,7 +35,7 @@ export default function SplashRoute() {
     const timer = setTimeout(() => {
       minTimeElapsedRef.current = true;
       if (!isLoading) {
-        router.replace(isAuthenticated ? '/home' : '/(auth)/welcome');
+        router.replace(isAuthenticated ? '/(tabs)' : '/(auth)/welcome');
       }
     }, 1300);
 
@@ -44,7 +44,7 @@ export default function SplashRoute() {
 
   useEffect(() => {
     if (!isLoading && minTimeElapsedRef.current) {
-      router.replace(isAuthenticated ? '/home' : '/(auth)/welcome');
+      router.replace(isAuthenticated ? '/(tabs)' : '/(auth)/welcome');
     }
   }, [isAuthenticated, isLoading, router]);
 
